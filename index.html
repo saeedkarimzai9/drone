@@ -103,6 +103,11 @@
   .tagline b { color: #ffd23f; }
   .pick-lab { font-size: 12px; font-weight: 800; letter-spacing: .16em; color: #9fd3ef; margin: 0 0 10px; }
   .maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  #menu-maps, #pause-maps { grid-template-columns: minmax(240px, 380px); }
+  #menu-maps [data-map="city"], #menu-maps [data-map="park"], #menu-maps [data-map="desert"], #pause-maps [data-map="city"], #pause-maps [data-map="park"], #pause-maps [data-map="desert"] { display: none; }
+  #menu-maps .map-btn { width: 100%; }
+  #menu-maps .map-art { height: 112px; }
+  #menu-maps .map-name { font-size: 22px; }
   .map-btn {
     text-align: left; border: 3px solid rgba(150,220,255,.25); border-radius: 14px; padding: 0; overflow: hidden;
     background: #0d2a3f; color: #f2f7fa; transition: border-color .15s, transform .15s;
@@ -248,8 +253,8 @@
 <section class="overlay" id="menu">
   <div class="panel">
     <h1>DRONE <span class="fpv">FPV</span></h1>
-    <p class="tagline">You are the drone camera. Fly through every <b>gold ring</b>. Do not crash!</p>
-    <p class="pick-lab">1 &middot; PICK A MAP</p>
+    <p class="tagline">Real FPV flight physics · Start on the warehouse floor, arm the quad, then lift off.</p>
+    <p class="pick-lab">FLIGHT ZONE</p>
     <div class="maps" id="menu-maps">
       <button class="map-btn sel" type="button" data-map="city">
         <span class="map-art art-city"></span>
@@ -276,8 +281,13 @@
         <span class="map-best" data-best="warehouse"></span></span>
       </button>
     </div>
-    <p class="pick-lab">2 &middot; CONTROLS (XBOX / PLAYSTATION / USB GAMEPAD)</p>
+    <p class="pick-lab">FLIGHT CONTROLS · MODE 2</p>
     <div class="controls">
+      <div><kbd>A</kbd> arm / disarm</div>
+      <div><kbd>Left stick ↑</kbd> throttle</div>
+      <div><kbd>Left stick ↔</kbd> yaw</div>
+      <div><kbd>Right stick ↑↓</kbd> pitch</div>
+      <div><kbd>Right stick ↔</kbd> roll / flips</div>
       <div><kbd>Mouse</kbd> look / turn</div>
       <div><kbd>W</kbd><kbd>S</kbd> forward / back</div>
       <div><kbd>A</kbd><kbd>D</kbd> slide left / right</div>
@@ -292,8 +302,8 @@
       <div><kbd>A</kbd> press once to wake controller</div>
     </div>
     <button class="big-btn" id="btn-fly" type="button">&#9654; CLICK TO FLY</button>
-    <div id="gamepad-status" role="status">CONTROLLER: Connect Xbox controller by USB or Bluetooth, then press A</div>
-    <p class="small-note">Clicking locks your mouse like FPV goggles. Press Esc to pause.</p>
+    <div id="gamepad-status" role="status">CONTROLLER: Connect by USB / Bluetooth · Press A to arm</div>
+    <p class="small-note">Xbox controller: press A to arm, push left stick up to take off. Start pauses. Right stick controls full pitch and roll rotations. Mouse drag is also supported.</p>
   </div>
 </section>
 
@@ -5079,11 +5089,11 @@ three/build/three.module.js:
     },
     warehouse: {
       name: "Abandoned Warehouse", sky: 0x252b31, fog: [55, 190], sun: 0xb9c4cc, sunI: 0.72, hemiSky: 0x65717b, hemiGround: 0x29251f,
-      start: [0, 5, 70],
+      start: [0, 0.82, 70],
       course: [[0,7,42],[-24,8,22],[-48,9,-4],[-28,12,-36],[0,10,-58],[34,8,-34],[48,11,0],[24,14,30],[-8,8,52],[-42,12,64]]
     }
   };
-  var MAP_ORDER = ["city", "park", "desert", "warehouse"];
+  var MAP_ORDER = ["warehouse"];
 
   /* ---------- renderer / camera ---------- */
   var container = document.getElementById("scene");
@@ -5134,9 +5144,10 @@ three/build/three.module.js:
   /* ---------- state ---------- */
   var scene = null, colliders = [], rings = [], clouds = [];
   var mode = "menu"; // menu | playing | paused | ended
-  var currentMap = "city";
+  var currentMap = "warehouse";
   var pos = new THREE.Vector3(0, 7, 78), vel = new THREE.Vector3();
   var yaw = 0, pitch = 0, roll = 0, yawVel = 0;
+  var armed = false, airborne = false, gamepadArmLatch = false;
   var keys = {};
   var gamepadPauseLatch = false;
   var lastGamepadLabel = "";
@@ -5621,6 +5632,7 @@ three/build/three.module.js:
   function resetFlight() {
     var map = MAPS[currentMap];
     pos.set(map.start[0], map.start[1], map.start[2]);
+    armed = false; airborne = false;
     vel.set(0, 0, 0);
     var first = map.course[0];
     yaw = Math.atan2(-(first[0] - pos.x), -(first[2] - pos.z));
@@ -5771,7 +5783,7 @@ three/build/three.module.js:
     resetFlight();
     setMode("playing");
     lockMouse();
-    showMsg("Fly through the gold ring!");
+    showMsg("Press A to arm, then throttle up");
     beep(660, 990, 0.18, 0.16);
   }
   function pauseGame() {
@@ -5857,7 +5869,7 @@ three/build/three.module.js:
     var pad = getActiveGamepad();
     var box = document.getElementById("gamepad-status");
     if (!box) return;
-    var label = pad ? ("CONTROLLER: " + (pad.id || "Gamepad connected") + (pad.mapping === "standard" ? " · STANDARD MAPPING" : " · RAW AXES")) : "CONTROLLER: Not connected — connect Xbox controller and press A";
+    var label = pad ? ("CONTROLLER: " + (pad.id || "Gamepad connected") + (pad.mapping === "standard" ? " · STANDARD MAPPING" : " · RAW AXES")) : "CONTROLLER: Not connected — connect controller, then press A to arm";
     if (label !== lastGamepadLabel) {
       box.textContent = label;
       box.classList.toggle("connected", !!pad);
@@ -5892,7 +5904,7 @@ three/build/three.module.js:
     else return;
     var sens = 0.0023;
     yaw -= mx * sens;
-    pitch = clamp(pitch - my * sens, -1.25, 1.25);
+    pitch -= my * sens;
     yawVel = clamp(-mx * sens * 8, -2.2, 2.2);
   });
   // touch drag look
@@ -5904,7 +5916,7 @@ three/build/three.module.js:
     if (mode !== "playing" || !touchLook || e.touches.length !== 1) return;
     var t = e.touches[0];
     yaw -= (t.clientX - touchLook.x) * 0.005;
-    pitch = clamp(pitch - (t.clientY - touchLook.y) * 0.005, -1.25, 1.25);
+    pitch -= (t.clientY - touchLook.y) * 0.005;
     touchLook = { x: t.clientX, y: t.clientY };
     e.preventDefault();
   }, { passive: false });
@@ -5943,112 +5955,78 @@ three/build/three.module.js:
   var prevPos = new THREE.Vector3();
   function stepFlight(dt) {
     flightTime += dt;
-    var gp = getActiveGamepad();
-    var ax = gp && gp.axes ? gp.axes : [];
-    function stick(v) { v = Number(v) || 0; return Math.abs(v) < 0.12 ? 0 : (Math.abs(v) - 0.12) / 0.88 * Math.sign(v); }
-    // Standard Xbox mapping (Chrome Gamepad API):
-    // Left X = yaw, Left Y = throttle, Right X = roll, Right Y = pitch.
-    // Pushing the left stick up climbs; pushing the right stick up pitches forward.
-    var fwdIn = clamp((keys["KeyW"] || keys["ArrowUp"] ? 1 : 0) - (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0) - stick(ax[3] || 0), -1, 1);
-    var strafeIn = clamp((keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0) + stick(ax[2] || 0), -1, 1);
-    var upIn = clamp((keys["Space"] ? 1 : 0) - ((keys["ShiftLeft"] || keys["ShiftRight"] || keys["ControlLeft"] || keys["ControlRight"]) ? 1 : 0) - stick(ax[1] || 0), -1, 1);
-    var spinIn = clamp((keys["KeyQ"] ? 1 : 0) - (keys["KeyE"] ? 1 : 0) + stick(ax[0] || 0), -1, 1);
+    var gp = getActiveGamepad(), ax = gp && gp.axes ? gp.axes : [];
+    function stick(v) { v = Number(v) || 0; return Math.abs(v) < 0.10 ? 0 : Math.sign(v) * (Math.abs(v) - 0.10) / 0.90; }
+    var lx = stick(ax[0] || 0), ly = stick(ax[1] || 0), rx = stick(ax[2] || 0), ry = stick(ax[3] || 0);
+    // Mode 2: left Y throttle, left X yaw, right Y pitch, right X roll.
+    // A arms/disarms. Start pauses. X disarms.
+    var aPressed = !!(gp && gp.buttons && gp.buttons[0] && gp.buttons[0].pressed);
+    if (aPressed && !gamepadArmLatch) {
+      gamepadArmLatch = true; armed = !armed;
+      if (!armed) { airborne = false; vel.set(0,0,0); pos.y = 0.82; }
+      showMsg(armed ? "ARMED — THROTTLE UP" : "DISARMED");
+      beep(armed ? 760 : 430, armed ? 980 : 280, 0.12, 0.14);
+    } else if (!aPressed) gamepadArmLatch = false;
+    if (gp && gp.buttons && gp.buttons[2] && gp.buttons[2].pressed) {
+      armed = false; airborne = false; vel.set(0,0,0); pos.y = 0.82;
+    }
     if (gp && gp.buttons && gp.buttons[9] && gp.buttons[9].pressed && !gamepadPauseLatch) {
-      gamepadPauseLatch = true;
-      if (mode === "playing") pauseGame();
+      gamepadPauseLatch = true; if (mode === "playing") pauseGame();
     } else if (!gp || !gp.buttons || !gp.buttons[9] || !gp.buttons[9].pressed) gamepadPauseLatch = false;
-    if (spinIn) { yaw += spinIn * 1.7 * dt; yawVel = spinIn * 1.2; }
-
-    var cp = Math.cos(pitch);
-    var fwd = new THREE.Vector3(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
-    var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    var accel = new THREE.Vector3();
-    accel.addScaledVector(fwd, fwdIn * 34);
-    accel.addScaledVector(right, strafeIn * 27);
-    accel.y += upIn * 30;
-    vel.addScaledVector(accel, dt);
-    // air drag (drone feel: glide, then settle)
-    var drag = Math.exp(-1.15 * dt);
-    vel.multiplyScalar(drag);
-    var maxSpeed = 34;
-    if (vel.length() > maxSpeed) vel.setLength(maxSpeed);
-
-    prevPos.copy(pos);
-    pos.addScaledVector(vel, dt);
-
-    // soft world bounds
-    var boundR = 195, distC = Math.hypot(pos.x, pos.z);
+    var throttleKey = (keys["Space"] ? 1 : 0) - ((keys["ShiftLeft"] || keys["ShiftRight"]) ? 1 : 0);
+    var pitchKey = (keys["KeyS"] ? 1 : 0) - (keys["KeyW"] ? 1 : 0);
+    var rollKey = (keys["KeyD"] ? 1 : 0) - (keys["KeyA"] ? 1 : 0);
+    var yawKey = (keys["KeyE"] ? 1 : 0) - (keys["KeyQ"] ? 1 : 0);
+    var throttle = clamp(-ly + throttleKey, -1, 1);
+    // Acro/rate mode: no self-leveling and no pitch/roll angle clamp.
+    pitch += (ry + pitchKey) * 2.45 * dt;
+    roll += (rx + rollKey) * 2.45 * dt;
+    yaw += (-lx + yawKey) * 1.85 * dt;
+    yawVel = (-lx + yawKey) * 1.85;
+    camera.rotation.set(pitch, yaw, roll, "YXZ");
+    camera.updateMatrixWorld(true);
+    var thrustUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+    var gravity = 9.81, thrust = armed ? Math.max(0, gravity + throttle * 13.5) : 0;
+    if (armed && throttle > 0.06) airborne = true;
+    var accel = new THREE.Vector3(0, -gravity, 0);
+    accel.addScaledVector(thrustUp, thrust);
+    vel.addScaledVector(accel, dt); vel.multiplyScalar(Math.exp(-0.22 * dt));
+    if (vel.length() > 42) vel.setLength(42);
+    prevPos.copy(pos); pos.addScaledVector(vel, dt);
+    if (pos.y <= 0.82) {
+      if (airborne && vel.y < -8) { pos.y = 0.82; crash("You hit the warehouse floor hard."); return; }
+      pos.y = 0.82; if (vel.y < 0) vel.y = 0;
+      if (!airborne) { vel.x *= Math.exp(-5 * dt); vel.z *= Math.exp(-5 * dt); }
+    }
     el["warn"].style.display = "none";
-    if (distC > boundR) {
-      var s = boundR / distC;
-      pos.x *= s; pos.z *= s;
-      vel.x *= 0.4; vel.z *= 0.4;
-      el["warn"].textContent = "Edge of the map — turn back!";
-      el["warn"].style.display = "block";
+    if (Math.abs(pos.x) > 88 || Math.abs(pos.z) > 78) {
+      pos.x = clamp(pos.x, -88, 88); pos.z = clamp(pos.z, -78, 78); vel.multiplyScalar(0.35);
+      el["warn"].textContent = "Warehouse boundary — turn back!"; el["warn"].style.display = "block";
     }
-    if (pos.y > 85) { pos.y = 85; vel.y = Math.min(vel.y, 0); el["warn"].textContent = "Too high!"; el["warn"].style.display = "block"; }
-
-    // battery
-    battery -= dt * (0.42 + vel.length() * 0.012);
+    if (pos.y > 42) { pos.y = 42; vel.y = Math.min(vel.y, 0); el["warn"].textContent = "Roof limit!"; el["warn"].style.display = "block"; }
+    battery -= dt * (0.22 + (armed ? 0.22 + Math.max(0, throttle) * 0.35 : 0));
     if (battery <= 22 && battery + dt > 22) { showMsg("Battery low!"); beep(980, 620, 0.25, 0.18); }
-    if (battery <= 0) {
-      battery = 0;
-      endFlight("battery", "BATTERY EMPTY!", "Your drone ran out of battery and landed itself.");
-      return;
-    }
-
-    // ring pass?
+    if (battery <= 0) { battery = 0; armed = false; airborne = false; endFlight("battery", "BATTERY EMPTY!", "The simulated battery is empty."); return; }
     var ring = rings[ringsDone];
     if (ring) {
-      var dPrev = prevPos.clone().sub(ring.center).dot(ring.normal);
-      var dNow = pos.clone().sub(ring.center).dot(ring.normal);
-      var passed = false;
+      var dPrev = prevPos.clone().sub(ring.center).dot(ring.normal), dNow = pos.clone().sub(ring.center).dot(ring.normal), passed = false;
       if ((dPrev <= 0 && dNow > 0) || (dPrev >= 0 && dNow < 0)) {
-        var t = Math.abs(dPrev) / (Math.abs(dPrev) + Math.abs(dNow) || 1);
-        var cross = prevPos.clone().lerp(pos, t);
+        var t = Math.abs(dPrev) / (Math.abs(dPrev) + Math.abs(dNow) || 1), cross = prevPos.clone().lerp(pos, t);
         if (cross.distanceTo(ring.center) < ring.radius - 0.25) passed = true;
       }
       if (!passed && pos.distanceTo(ring.center) < 1.1) passed = true;
       if (passed) {
-        ring.done = true;
-        ringsDone++;
-        score += 100;
-        paintRings();
-        beep(880, 1410, 0.22, 0.22);
-        if (ringsDone >= rings.length) {
-          endFlight("win", "YOU WIN!", "Every ring on " + MAPS[currentMap].name + " — clean flying, pilot!");
-          return;
-        }
+        ring.done = true; ringsDone++; score += 100; paintRings(); beep(880, 1410, 0.22, 0.22);
+        if (ringsDone >= rings.length) { endFlight("win", "YOU WIN!", "Every warehouse ring — clean flying, pilot!"); return; }
         showMsg("Ring " + ringsDone + "! +100");
       }
     }
-
-    // crashes
-    if (pos.y <= 0.75) {
-      pos.y = 0.75;
-      crash(currentMap === "park" ? "You hit the grass." : currentMap === "desert" ? "You hit the sand." : "You hit the street.");
-      return;
-    }
     for (var i = 0; i < colliders.length; i++) {
-      var c = colliders[i];
-      if (pos.y > c.top + 0.35) continue;
-      var hit = false;
-      if (c.kind === "box") {
-        hit = Math.abs(pos.x - c.x) < c.hw + 0.45 && Math.abs(pos.z - c.z) < c.hd + 0.45;
-      } else {
-        hit = Math.hypot(pos.x - c.x, pos.z - c.z) < c.r + 0.4;
-      }
-      if (hit) {
-        crash(currentMap === "city" ? "You smashed into a building." :
-              currentMap === "park" ? "You smashed into a tree." : "You smashed into a rock.");
-        return;
-      }
+      var c = colliders[i]; if (pos.y > c.top + 0.35) continue;
+      var hit = c.kind === "box" ? Math.abs(pos.x - c.x) < c.hw + 0.45 && Math.abs(pos.z - c.z) < c.hd + 0.45 : Math.hypot(pos.x - c.x, pos.z - c.z) < c.r + 0.4;
+      if (hit) { crash("You struck a warehouse obstacle."); return; }
     }
-
-    // camera roll from strafing + turning (FPV tilt)
-    var targetRoll = clamp(-strafeIn * 0.2 + yawVel * 0.09, -0.42, 0.42);
-    roll += (targetRoll - roll) * Math.min(1, dt * 7);
-    yawVel *= Math.exp(-4.5 * dt);
+    updateMotor(vel.length()); updateHUD();
   }
 
   /* ---------- main loop ---------- */
@@ -6086,7 +6064,7 @@ three/build/three.module.js:
           camera.position.y += (Math.random() - 0.5) * shake * 0.5;
           shake = Math.max(0, shake - dt * 2.4);
         }
-        camera.rotation.set(pitch, yaw, roll);
+        camera.rotation.set(pitch, yaw, roll, "YXZ");
         var targetFov = 78 + clamp(vel.length() - 12, 0, 22) * 0.55;
         if (Math.abs(camera.fov - targetFov) > 0.05) {
           camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
@@ -6107,7 +6085,7 @@ three/build/three.module.js:
         updateMotor(0);
       } else if (mode === "paused") {
         camera.position.copy(pos);
-        camera.rotation.set(pitch, yaw, roll);
+        camera.rotation.set(pitch, yaw, roll, "YXZ");
         updateMotor(0);
       }
       renderer.render(scene, camera);
@@ -6123,7 +6101,7 @@ three/build/three.module.js:
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  buildMap("city");
+  buildMap("warehouse");
   setMode("menu");
   refreshBest();
   animate();
