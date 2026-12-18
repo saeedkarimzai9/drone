@@ -151,6 +151,8 @@
   }
   .ghost-btn:hover { background: rgba(22,64,94,.85); }
   .small-note { text-align: center; color: #8fb8cf; font-size: 13px; margin: 14px 0 0; }
+  #gamepad-status { margin: 12px 0 0; padding: 10px 12px; border: 1px solid rgba(150,220,255,.28); border-radius: 10px; background: rgba(13,42,63,.55); color: #b9d9ea; font: 12px ui-monospace, Consolas, monospace; text-align: center; }
+  #gamepad-status.connected { border-color: rgba(87,227,137,.65); color: #8df0ae; }
   .end-title { font-size: clamp(34px, 6vw, 52px); }
   .end-stats { display: flex; gap: 14px; margin: 18px 0 22px; }
   .end-stats .stat { flex: 1; background: rgba(13,42,63,.75); border: 1px solid rgba(150,220,255,.3); border-radius: 12px; padding: 12px; text-align: center; }
@@ -268,7 +270,7 @@
         <span class="map-best" data-best="desert"></span></span>
       </button>
     </div>
-    <p class="pick-lab">2 &middot; CONTROLS (KEYBOARD + MOUSE)</p>
+    <p class="pick-lab">2 &middot; CONTROLS (KEYBOARD, MOUSE + GAMEPAD)</p>
     <div class="controls">
       <div><kbd>Mouse</kbd> look / turn</div>
       <div><kbd>W</kbd><kbd>S</kbd> forward / back</div>
@@ -278,8 +280,12 @@
       <div><kbd>Q</kbd><kbd>E</kbd> spin left / right</div>
       <div><kbd>R</kbd> reset drone</div>
       <div><kbd>Esc</kbd> pause</div>
+      <div><kbd>Gamepad</kbd> left stick: yaw / throttle</div>
+      <div><kbd>Gamepad</kbd> right stick: pitch / roll</div>
+      <div><kbd>Start</kbd> pause (button 10 / index 9)</div>
     </div>
     <button class="big-btn" id="btn-fly" type="button">&#9654; CLICK TO FLY</button>
+    <div id="gamepad-status" role="status">CONTROLLER: Not connected — connect a USB or Bluetooth gamepad</div>
     <p class="small-note">Clicking locks your mouse like FPV goggles. Press Esc to pause.</p>
   </div>
 </section>
@@ -5119,6 +5125,8 @@ three/build/three.module.js:
   var pos = new THREE.Vector3(0, 7, 78), vel = new THREE.Vector3();
   var yaw = 0, pitch = 0, roll = 0, yawVel = 0;
   var keys = {};
+  var gamepadPauseLatch = false;
+  var lastGamepadLabel = "";
   var score = 0, ringsDone = 0, flightTime = 0, battery = 100;
   var best = {}; // this session only
   var shake = 0, idleT = 0;
@@ -5755,6 +5763,28 @@ three/build/three.module.js:
   }
   soundBtn.addEventListener("click", toggleMute);
 
+  /* ---------- physical gamepad / USB radio input ---------- */
+  function getActiveGamepad() {
+    if (!navigator.getGamepads) return null;
+    var pads = navigator.getGamepads();
+    for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) return pads[i];
+    return null;
+  }
+  function refreshGamepadStatus() {
+    var pad = getActiveGamepad();
+    var box = document.getElementById("gamepad-status");
+    if (!box) return;
+    var label = pad ? ("CONTROLLER: " + (pad.id || "Gamepad connected") + (pad.mapping === "standard" ? " · STANDARD MAPPING" : " · RAW AXES")) : "CONTROLLER: Not connected — connect a USB or Bluetooth gamepad";
+    if (label !== lastGamepadLabel) {
+      box.textContent = label;
+      box.classList.toggle("connected", !!pad);
+      lastGamepadLabel = label;
+    }
+  }
+  window.addEventListener("gamepadconnected", refreshGamepadStatus);
+  window.addEventListener("gamepaddisconnected", refreshGamepadStatus);
+  setInterval(refreshGamepadStatus, 500);
+
   /* ---------- input ---------- */
   document.addEventListener("pointerlockchange", function () {
     if (!document.pointerLockElement && mode === "playing" && !touchEl.classList.contains("on")) {
@@ -5830,10 +5860,18 @@ three/build/three.module.js:
   var prevPos = new THREE.Vector3();
   function stepFlight(dt) {
     flightTime += dt;
-    var fwdIn = (keys["KeyW"] || keys["ArrowUp"] ? 1 : 0) - (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0);
-    var strafeIn = (keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0);
-    var upIn = (keys["Space"] ? 1 : 0) - ((keys["ShiftLeft"] || keys["ShiftRight"] || keys["ControlLeft"] || keys["ControlRight"]) ? 1 : 0);
-    var spinIn = (keys["KeyQ"] ? 1 : 0) - (keys["KeyE"] ? 1 : 0);
+    var gp = getActiveGamepad();
+    var ax = gp && gp.axes ? gp.axes : [];
+    function stick(v) { v = Number(v) || 0; return Math.abs(v) < 0.12 ? 0 : (Math.abs(v) - 0.12) / 0.88 * Math.sign(v); }
+    // Standard HID mapping: left stick = yaw/throttle, right stick = roll/pitch.
+    var fwdIn = clamp((keys["KeyW"] || keys["ArrowUp"] ? 1 : 0) - (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0) - stick(ax[3] || 0), -1, 1);
+    var strafeIn = clamp((keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0) + stick(ax[2] || 0), -1, 1);
+    var upIn = clamp((keys["Space"] ? 1 : 0) - ((keys["ShiftLeft"] || keys["ShiftRight"] || keys["ControlLeft"] || keys["ControlRight"]) ? 1 : 0) - stick(ax[1] || 0), -1, 1);
+    var spinIn = clamp((keys["KeyQ"] ? 1 : 0) - (keys["KeyE"] ? 1 : 0) + stick(ax[0] || 0), -1, 1);
+    if (gp && gp.buttons && gp.buttons[9] && gp.buttons[9].pressed && !gamepadPauseLatch) {
+      gamepadPauseLatch = true;
+      if (mode === "playing") pauseGame();
+    } else if (!gp || !gp.buttons || !gp.buttons[9] || !gp.buttons[9].pressed) gamepadPauseLatch = false;
     if (spinIn) { yaw += spinIn * 1.7 * dt; yawVel = spinIn * 1.2; }
 
     var cp = Math.cos(pitch);
