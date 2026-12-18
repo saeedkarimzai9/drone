@@ -270,7 +270,7 @@
         <span class="map-best" data-best="desert"></span></span>
       </button>
     </div>
-    <p class="pick-lab">2 &middot; CONTROLS (KEYBOARD, MOUSE + GAMEPAD)</p>
+    <p class="pick-lab">2 &middot; CONTROLS (XBOX / PLAYSTATION / USB GAMEPAD)</p>
     <div class="controls">
       <div><kbd>Mouse</kbd> look / turn</div>
       <div><kbd>W</kbd><kbd>S</kbd> forward / back</div>
@@ -280,12 +280,13 @@
       <div><kbd>Q</kbd><kbd>E</kbd> spin left / right</div>
       <div><kbd>R</kbd> reset drone</div>
       <div><kbd>Esc</kbd> pause</div>
-      <div><kbd>Gamepad</kbd> left stick: yaw / throttle</div>
-      <div><kbd>Gamepad</kbd> right stick: pitch / roll</div>
-      <div><kbd>Start</kbd> pause (button 10 / index 9)</div>
+      <div><kbd>Left stick</kbd> yaw / throttle</div>
+      <div><kbd>Right stick</kbd> pitch / roll</div>
+      <div><kbd>Start</kbd> pause</div>
+      <div><kbd>A</kbd> press once to wake controller</div>
     </div>
     <button class="big-btn" id="btn-fly" type="button">&#9654; CLICK TO FLY</button>
-    <div id="gamepad-status" role="status">CONTROLLER: Not connected — connect a USB or Bluetooth gamepad</div>
+    <div id="gamepad-status" role="status">CONTROLLER: Connect Xbox controller by USB or Bluetooth, then press A</div>
     <p class="small-note">Clicking locks your mouse like FPV goggles. Press Esc to pause.</p>
   </div>
 </section>
@@ -5570,22 +5571,37 @@ three/build/three.module.js:
   }
 
   /* ---------- sound ---------- */
-  var audio = null, motorOsc = null, motorOsc2 = null, motorGain = null, muted = false;
+  var audio = null, motorOsc = null, motorOsc2 = null, motorGain = null;
+  var windFilter = null, windGain = null, muted = false;
   function initAudio() {
     if (audio) { if (audio.state === "suspended") audio.resume(); return; }
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       audio = new AC();
-      var filter = audio.createBiquadFilter();
-      filter.type = "lowpass"; filter.frequency.value = 900;
+
+      // Layered motor harmonics give a rough brushless-quad tone.
+      var motorFilter = audio.createBiquadFilter();
+      motorFilter.type = "lowpass"; motorFilter.frequency.value = 1250;
       motorGain = audio.createGain(); motorGain.gain.value = 0;
       motorOsc = audio.createOscillator(); motorOsc.type = "sawtooth"; motorOsc.frequency.value = 82;
-      motorOsc2 = audio.createOscillator(); motorOsc2.type = "square"; motorOsc2.frequency.value = 164;
-      var g2 = audio.createGain(); g2.gain.value = 0.35;
-      motorOsc.connect(filter); motorOsc2.connect(g2); g2.connect(filter);
-      filter.connect(motorGain); motorGain.connect(audio.destination);
+      motorOsc2 = audio.createOscillator(); motorOsc2.type = "triangle"; motorOsc2.frequency.value = 164;
+      var g2 = audio.createGain(); g2.gain.value = 0.24;
+      motorOsc.connect(motorFilter); motorOsc2.connect(g2); g2.connect(motorFilter);
+      motorFilter.connect(motorGain); motorGain.connect(audio.destination);
       motorOsc.start(); motorOsc2.start();
+
+      // Continuous filtered broadband noise creates wind rushing past the FPV camera.
+      var noiseBuffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+      var noiseData = noiseBuffer.getChannelData(0);
+      for (var i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.42;
+      var noise = audio.createBufferSource();
+      noise.buffer = noiseBuffer; noise.loop = true;
+      windFilter = audio.createBiquadFilter();
+      windFilter.type = "bandpass"; windFilter.frequency.value = 420; windFilter.Q.value = 0.55;
+      windGain = audio.createGain(); windGain.gain.value = 0;
+      noise.connect(windFilter); windFilter.connect(windGain); windGain.connect(audio.destination);
+      noise.start();
     } catch (e) { audio = null; }
   }
   function beep(freqA, freqB, dur, vol) {
@@ -5615,11 +5631,17 @@ three/build/three.module.js:
   function updateMotor(speed) {
     if (!audio || !motorGain) return;
     var on = mode === "playing" && !muted;
-    var target = on ? 0.028 + Math.min(speed, 30) * 0.0011 : 0;
-    motorGain.gain.setTargetAtTime(target, audio.currentTime, 0.08);
-    var f = 78 + speed * 3.4 + (keys["Space"] ? 16 : 0);
-    motorOsc.frequency.setTargetAtTime(f, audio.currentTime, 0.06);
-    motorOsc2.frequency.setTargetAtTime(f * 2.02, audio.currentTime, 0.06);
+    var target = on ? 0.018 + Math.min(speed, 38) * 0.00125 : 0;
+    motorGain.gain.setTargetAtTime(target, audio.currentTime, 0.09);
+    var lift = Math.max(0, vel.y);
+    var f = 72 + speed * 4.1 + lift * 2.2;
+    motorOsc.frequency.setTargetAtTime(f, audio.currentTime, 0.07);
+    motorOsc2.frequency.setTargetAtTime(f * 2.03, audio.currentTime, 0.07);
+    if (windGain) {
+      var wind = on ? Math.min(0.095, speed * 0.0025) : 0;
+      windGain.gain.setTargetAtTime(wind, audio.currentTime, 0.18);
+      windFilter.frequency.setTargetAtTime(320 + speed * 34, audio.currentTime, 0.2);
+    }
   }
 
   /* ---------- HUD ---------- */
@@ -5774,7 +5796,7 @@ three/build/three.module.js:
     var pad = getActiveGamepad();
     var box = document.getElementById("gamepad-status");
     if (!box) return;
-    var label = pad ? ("CONTROLLER: " + (pad.id || "Gamepad connected") + (pad.mapping === "standard" ? " · STANDARD MAPPING" : " · RAW AXES")) : "CONTROLLER: Not connected — connect a USB or Bluetooth gamepad";
+    var label = pad ? ("CONTROLLER: " + (pad.id || "Gamepad connected") + (pad.mapping === "standard" ? " · STANDARD MAPPING" : " · RAW AXES")) : "CONTROLLER: Not connected — connect Xbox controller and press A";
     if (label !== lastGamepadLabel) {
       box.textContent = label;
       box.classList.toggle("connected", !!pad);
@@ -5863,7 +5885,9 @@ three/build/three.module.js:
     var gp = getActiveGamepad();
     var ax = gp && gp.axes ? gp.axes : [];
     function stick(v) { v = Number(v) || 0; return Math.abs(v) < 0.12 ? 0 : (Math.abs(v) - 0.12) / 0.88 * Math.sign(v); }
-    // Standard HID mapping: left stick = yaw/throttle, right stick = roll/pitch.
+    // Standard Xbox mapping (Chrome Gamepad API):
+    // Left X = yaw, Left Y = throttle, Right X = roll, Right Y = pitch.
+    // Pushing the left stick up climbs; pushing the right stick up pitches forward.
     var fwdIn = clamp((keys["KeyW"] || keys["ArrowUp"] ? 1 : 0) - (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0) - stick(ax[3] || 0), -1, 1);
     var strafeIn = clamp((keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0) + stick(ax[2] || 0), -1, 1);
     var upIn = clamp((keys["Space"] ? 1 : 0) - ((keys["ShiftLeft"] || keys["ShiftRight"] || keys["ControlLeft"] || keys["ControlRight"]) ? 1 : 0) - stick(ax[1] || 0), -1, 1);
@@ -5992,6 +6016,10 @@ three/build/three.module.js:
         var steps = 2, sdt = dt / steps;
         for (var i = 0; i < steps && mode === "playing"; i++) stepFlight(sdt);
         camera.position.copy(pos);
+        // Tiny high-frequency airframe vibration increases with prop speed.
+        var vibration = Math.min(0.045, vel.length() * 0.0012);
+        camera.position.x += Math.sin(propSpin * 0.73) * vibration;
+        camera.position.y += Math.cos(propSpin * 0.91) * vibration * 0.7;
         if (shake > 0) {
           camera.position.x += (Math.random() - 0.5) * shake * 0.5;
           camera.position.y += (Math.random() - 0.5) * shake * 0.5;
