@@ -125,6 +125,10 @@
     radial-gradient(circle at 48% 50%, #3f9e57 0 21px, transparent 22px),
     radial-gradient(circle at 70% 66%, #2e7d43 0 15px, transparent 16px),
     linear-gradient(180deg, #8fd0f2 0 42%, #69b96f 42% 100%); }
+  .art-neon { background: radial-gradient(circle at 50% 90%,rgba(0,238,255,.5),transparent 35%), linear-gradient(180deg,#090d24 0 48%,#11142d 48% 100%); }
+  .art-neon::before { content:""; position:absolute; inset:18px 8px 0; background:repeating-linear-gradient(90deg,#171b42 0 16px,#00d9ff 16px 19px,#26154c 19px 36px,#ff3eb5 36px 39px); clip-path:polygon(0 35%,10% 35%,10% 0,22% 0,22% 42%,34% 42%,34% 12%,48% 12%,48% 50%,62% 50%,62% 5%,76% 5%,76% 36%,90% 36%,90% 18%,100% 18%,100% 100%,0 100%); }
+  .art-airfield { background:linear-gradient(180deg,#8fc6e9 0 52%,#64765b 52% 100%); }
+  .art-airfield::before { content:""; position:absolute; width:34%; height:85%; left:33%; top:12%; background:repeating-linear-gradient(180deg,#303a43 0 14px,#e6e7d9 14px 18px); transform:perspective(80px) rotateX(12deg); box-shadow:0 0 0 3px rgba(255,255,255,.18); }
   .art-desert { background:
     linear-gradient(180deg, #f6c177 0 40%, transparent 40%),
     linear-gradient(105deg, transparent 0 12%, #b45a32 12% 34%, transparent 34%),
@@ -280,6 +284,16 @@
         <span class="map-desc">Dark factory interior, racks, pillars and debris.</span>
         <span class="map-best" data-best="warehouse"></span></span>
       </button>
+      <button class="map-btn" type="button" data-map="neon">
+        <span class="map-art art-neon"></span><span class="map-body"><span class="map-name">Neon City</span>
+        <span class="map-desc">Night skyline, glowing towers and illuminated flight gates.</span>
+        <span class="map-best" data-best="neon"></span></span>
+      </button>
+      <button class="map-btn" type="button" data-map="airfield">
+        <span class="map-art art-airfield"></span><span class="map-body"><span class="map-name">Airfield Landing</span>
+        <span class="map-desc">Runway approach, hangars, taxiways and a precision landing route.</span>
+        <span class="map-best" data-best="airfield"></span></span>
+      </button>
     </div>
     <p class="pick-lab">FLIGHT CONTROLS · MODE 2</p>
     <div class="controls">
@@ -322,6 +336,8 @@
       <button class="map-btn" type="button" data-map="park"><span class="map-art art-park"></span><span class="map-body"><span class="map-name">Park</span><span class="map-desc">Trees and pond.</span></span></button>
       <button class="map-btn" type="button" data-map="desert"><span class="map-art art-desert"></span><span class="map-body"><span class="map-name">Desert Canyon</span><span class="map-desc">Red rocks.</span></span></button>
       <button class="map-btn" type="button" data-map="warehouse"><span class="map-art" style="background:linear-gradient(145deg,#252c2d,#6c5744 48%,#171d20);"></span><span class="map-body"><span class="map-name">Abandoned Warehouse</span><span class="map-desc">Industrial indoor flight.</span></span></button>
+      <button class="map-btn" type="button" data-map="neon"><span class="map-art art-neon"></span><span class="map-body"><span class="map-name">Neon City</span><span class="map-desc">Night skyline and glowing gates.</span></span></button>
+      <button class="map-btn" type="button" data-map="airfield"><span class="map-art art-airfield"></span><span class="map-body"><span class="map-name">Airfield Landing</span><span class="map-desc">Runway approach and landing.</span></span></button>
     </div>
   </div>
 </section>
@@ -5087,13 +5103,23 @@ three/build/three.module.js:
       start: [0, 8, 88],
       course: [[0,10,52],[-20,14,22],[-38,20,-10],[-22,12,-42],[12,18,-58],[40,24,-34],[46,14,2],[24,10,34],[-8,16,58],[-34,24,80]]
     },
+    neon: {
+      name: "Neon City", sky: 0x090d24, fog: [65, 260], sun: 0x5266ff, sunI: 0.42, hemiSky: 0x26366e, hemiGround: 0x171326,
+      start: [0, 8, 88],
+      course: [[0,10,52],[-24,16,20],[-48,22,-12],[-28,28,-46],[8,24,-62],[42,18,-36],[52,12,2],[26,18,36],[-8,24,58],[-38,30,78]]
+    },
+    airfield: {
+      name: "Airfield Landing", sky: 0x9bc9e8, fog: [120, 420], sun: 0xfff0d2, sunI: 2.5, hemiSky: 0xc8e7ff, hemiGround: 0x56634c,
+      start: [0, 9, 95],
+      course: [[0,12,58],[0,16,20],[10,20,-18],[20,17,-55],[8,12,-88],[-18,8,-112],[-38,5,-86],[-30,4,-42],[-8,3,-8],[0,0.95,30]]
+    },
     warehouse: {
       name: "Abandoned Warehouse", sky: 0x252b31, fog: [55, 190], sun: 0xb9c4cc, sunI: 0.72, hemiSky: 0x65717b, hemiGround: 0x29251f,
       start: [0, 0.82, 70],
       course: [[0,7,42],[-24,8,22],[-48,9,-4],[-28,12,-36],[0,10,-58],[34,8,-34],[48,11,0],[24,14,30],[-8,8,52],[-42,12,64]]
     }
   };
-  var MAP_ORDER = ["warehouse"];
+  var MAP_ORDER = ["warehouse", "neon", "airfield", "desert", "city", "park"];
 
   /* ---------- renderer / camera ---------- */
   var container = document.getElementById("scene");
@@ -5610,6 +5636,49 @@ three/build/three.module.js:
     dustGeo.setAttribute("position",new THREE.Float32BufferAttribute(dust,3));scene.add(new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc7bda4,size:.16,transparent:true,opacity:.32})));
   }
 
+  function buildNeonCity(map, rand) {
+    var ground=new THREE.Mesh(new THREE.PlaneGeometry(460,460),new THREE.MeshStandardMaterial({color:0x101326,roughness:.92}));
+    ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+    var roadMat=new THREE.MeshStandardMaterial({color:0x20243a,roughness:.85});
+    [-70,-25,25,70].forEach(function(x){var road=new THREE.Mesh(new THREE.PlaneGeometry(13,420),roadMat);road.rotation.x=-Math.PI/2;road.position.set(x,.025,0);scene.add(road);
+      for(var z=-195;z<210;z+=22){var dash=new THREE.Mesh(new THREE.PlaneGeometry(.32,9),new THREE.MeshBasicMaterial({color:0x8beeff}));dash.rotation.x=-Math.PI/2;dash.position.set(x,.045,z);scene.add(dash);}});
+    var palettes=[0x00dfff,0xff38b8,0x9b62ff,0x42ffb3,0xffc857];
+    for(var gx=-5;gx<=5;gx++)for(var gz=-5;gz<=5;gz++){
+      var x=gx*34+(rand()*8-4),z=gz*34+(rand()*8-4);
+      if(nearCourse(map,x,z,16))continue;
+      var w=14+rand()*9,d=14+rand()*9,h=18+rand()*rand()*58;
+      var shell=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:0x151a31,roughness:.72,metalness:.35}));
+      shell.position.set(x,h/2,z);shell.castShadow=true;shell.receiveShadow=true;scene.add(shell);addColliderBox(x,z,w/2,d/2,h);
+      var neon=palettes[(rand()*palettes.length)|0];
+      var stripMat=new THREE.MeshBasicMaterial({color:neon});
+      for(var yy=5;yy<h-3;yy+=8){var strip=new THREE.Mesh(new THREE.BoxGeometry(w+.12,.22,.16),stripMat);strip.position.set(x,yy,z-d/2-.09);scene.add(strip);}
+      var sign=new THREE.Mesh(new THREE.BoxGeometry(w*.72,2.2,.24),new THREE.MeshBasicMaterial({color:neon}));sign.position.set(x,h*.62,z-d/2-.18);scene.add(sign);
+      if(rand()>.55){var antenna=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,7,6),new THREE.MeshStandardMaterial({color:0x33394c,metalness:.7}));antenna.position.set(x,h+3.5,z);scene.add(antenna);}
+    }
+    for(var i=0;i<34;i++){var x=rand()*300-150,z=rand()*300-150;if(nearCourse(map,x,z,7))continue;var pole=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,7,8),new THREE.MeshStandardMaterial({color:0x33394a,metalness:.7}));pole.position.set(x,3.5,z);scene.add(pole);var lamp=new THREE.PointLight(palettes[i%palettes.length],1.4,24,2);lamp.position.set(x,6.4,z);scene.add(lamp);}
+  }
+
+  function buildAirfield(map, rand) {
+    var grass=new THREE.Mesh(new THREE.PlaneGeometry(480,480),new THREE.MeshStandardMaterial({color:0x657b55,roughness:1}));grass.rotation.x=-Math.PI/2;grass.receiveShadow=true;scene.add(grass);
+    var concrete=new THREE.MeshStandardMaterial({color:0x454d55,roughness:.94}),white=new THREE.MeshBasicMaterial({color:0xf1f0df}),yellow=new THREE.MeshBasicMaterial({color:0xffd65a});
+    var runway=new THREE.Mesh(new THREE.PlaneGeometry(34,310),concrete);runway.rotation.x=-Math.PI/2;runway.position.set(0,.035,-28);scene.add(runway);
+    var center=new THREE.Mesh(new THREE.PlaneGeometry(.65,292),yellow);center.rotation.x=-Math.PI/2;center.position.set(0,.06,-28);scene.add(center);
+    [-1,1].forEach(function(side){var edge=new THREE.Mesh(new THREE.PlaneGeometry(.55,300),white);edge.rotation.x=-Math.PI/2;edge.position.set(side*15,.06,-28);scene.add(edge);
+      for(var z=-170;z<115;z+=16){var light=new THREE.Mesh(new THREE.SphereGeometry(.34,8,6),new THREE.MeshBasicMaterial({color:0x8cecff}));light.position.set(side*17,.38,z);scene.add(light);}});
+    for(var z=-166;z<110;z+=20){var dash=new THREE.Mesh(new THREE.PlaneGeometry(1.1,9),white);dash.rotation.x=-Math.PI/2;dash.position.set(0,.07,z);scene.add(dash);}
+    var hangarMat=new THREE.MeshStandardMaterial({color:0x9aa5ad,roughness:.82,metalness:.22}),roofMat=new THREE.MeshStandardMaterial({color:0x39444d,roughness:.7,metalness:.4});
+    [-1,1].forEach(function(side){var x=side*64;var h=new THREE.Mesh(new THREE.BoxGeometry(42,18,32),hangarMat);h.position.set(x,9,-70);h.castShadow=true;scene.add(h);addColliderBox(x,-70,21,16,18);
+      var roof=new THREE.Mesh(new THREE.ConeGeometry(29,9,4),roofMat);roof.rotation.y=Math.PI/4;roof.scale.set(1,.55,.72);roof.position.set(x,21,-70);scene.add(roof);
+      var door=new THREE.Mesh(new THREE.PlaneGeometry(18,12),new THREE.MeshStandardMaterial({color:0x252d34,roughness:.9}));door.position.set(x,6,-53.8);scene.add(door);});
+    // Small static trainer aircraft silhouettes beside the apron.
+    for(var i=0;i<3;i++){var x=-88+i*18,z=35;var body=new THREE.Mesh(new THREE.CylinderGeometry(.55,.7,10,12),new THREE.MeshStandardMaterial({color:[0xd9e1e8,0xe5c65c,0xc8d8e8][i],metalness:.25,roughness:.5}));body.rotation.x=Math.PI/2;body.position.set(x,1.4,z);scene.add(body);
+      var wing=new THREE.Mesh(new THREE.BoxGeometry(11,.22,2.1),new THREE.MeshStandardMaterial({color:0xd5dce2,metalness:.2,roughness:.55}));wing.position.set(x,1.5,z);scene.add(wing);
+      var tail=new THREE.Mesh(new THREE.BoxGeometry(3,.18,1.1),wing.material);tail.position.set(x,2,z+4);scene.add(tail);}
+    for(var x=-110;x<=110;x+=22){var beacon=new THREE.Mesh(new THREE.SphereGeometry(.32,8,6),new THREE.MeshBasicMaterial({color:0xff453d}));beacon.position.set(x,.7,-190);scene.add(beacon);}
+    var tower=new THREE.Mesh(new THREE.BoxGeometry(8,22,8),hangarMat);tower.position.set(112,11,-55);scene.add(tower);addColliderBox(112,-55,4,4,22);
+    var glass=new THREE.Mesh(new THREE.BoxGeometry(8,3,8),new THREE.MeshBasicMaterial({color:0x74dfff}));glass.position.set(112,22,-55);scene.add(glass);
+  }
+
   function buildMap(id) {
     currentMap = id;
     var map = MAPS[id];
@@ -5619,10 +5688,13 @@ three/build/three.module.js:
     scene.fog = new THREE.Fog(map.sky, map.fog[0], map.fog[1]);
     scene.add(camera);
     makeLights(map);
-    var rand = mulberry32(id === "city" ? 12345 : id === "park" ? 67890 : 24680);
+    var seeds = { city:12345, park:67890, desert:24680, warehouse:13579, neon:97531, airfield:86420 };
+    var rand = mulberry32(seeds[id] || 24680);
     if (id === "city") buildCity(map, rand);
     else if (id === "park") buildPark(map, rand);
     else if (id === "desert") buildDesert(map, rand);
+    else if (id === "neon") buildNeonCity(map, rand);
+    else if (id === "airfield") buildAirfield(map, rand);
     else buildWarehouse(map, rand);
     buildRings(map);
     document.getElementById("hud-map").textContent = map.name;
@@ -5986,12 +6058,17 @@ three/build/three.module.js:
     camera.rotation.set(pitch, yaw, roll, "YXZ");
     camera.updateMatrixWorld(true);
     var thrustUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
-    var gravity = 9.81, thrust = armed ? Math.max(0, gravity + throttle * 13.5) : 0;
+    var gravity = 9.81;
+    var throttleCurve = Math.sign(throttle) * Math.pow(Math.abs(throttle), 1.18);
+    var thrust = armed ? Math.max(0, gravity + throttleCurve * 15.2) : 0;
     if (armed && throttle > 0.06) airborne = true;
     var accel = new THREE.Vector3(0, -gravity, 0);
     accel.addScaledVector(thrustUp, thrust);
-    vel.addScaledVector(accel, dt); vel.multiplyScalar(Math.exp(-0.22 * dt));
-    if (vel.length() > 42) vel.setLength(42);
+    // More stable fixed-step integration with air resistance that grows with speed.
+    vel.addScaledVector(accel, dt);
+    var airDrag = 0.055 + vel.length() * 0.0038;
+    vel.multiplyScalar(Math.exp(-airDrag * dt));
+    if (vel.length() > 52) vel.setLength(52);
     prevPos.copy(pos); pos.addScaledVector(vel, dt);
     if (pos.y <= 0.82) {
       if (airborne && vel.y < -8) { pos.y = 0.82; crash("You hit the warehouse floor hard."); return; }
@@ -6052,7 +6129,7 @@ three/build/three.module.js:
       }
 
       if (mode === "playing") {
-        var steps = 2, sdt = dt / steps;
+        var steps = 4, sdt = dt / steps;
         for (var i = 0; i < steps && mode === "playing"; i++) stepFlight(sdt);
         camera.position.copy(pos);
         // Tiny high-frequency airframe vibration increases with prop speed.
